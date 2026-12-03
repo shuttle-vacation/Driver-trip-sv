@@ -24,6 +24,12 @@ import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences(LocationForegroundService.PREFS, Context.MODE_PRIVATE) }
@@ -136,8 +142,11 @@ class MainActivity : Activity() {
         card.addView(label(folio + " · VUELO " + t.optString("flight_number"), 11, muted, true))
         card.addView(label(t.optString("destination"), 20, ink, true).apply { setPadding(0, dp(7), 0, dp(3)) })
         card.addView(label(t.optString("passenger_name"), 15, ink, true))
-        card.addView(label("Recogida: " + t.optString("pickup") + "\nHora: " + t.optString("scheduled_at") +
-            "\nPasajeros: " + t.optInt("passengers") + "\nUnidad: " + t.optString("vehicle") +
+        val scheduledAt = t.optString("scheduled_at")
+        card.addView(label("Recogida: " + t.optString("pickup"), 13, muted, false))
+        card.addView(label("Fecha: " + formatCancunDate(scheduledAt), 13, muted, false))
+        card.addView(label("Hora: " + formatCancunTime(scheduledAt), 13, muted, false))
+        card.addView(label("Pasajeros: " + t.optInt("passengers") + "\nUnidad: " + t.optString("vehicle") +
             " · " + t.optString("plate"), 13, muted, false).apply { setPadding(0, dp(7), 0, dp(8)) })
         card.addView(label(states[t.optString("status")] ?: t.optString("status"), 13, ink, true))
         val allowed = transitions[t.optString("status")].orEmpty()
@@ -149,6 +158,36 @@ class MainActivity : Activity() {
                 }.setNegativeButton("Cancelar", null).show()
         })
         return card
+    }
+
+    private fun parseScheduledInstant(value: String): Instant? {
+        val raw = value.trim()
+        if (raw.isEmpty()) return null
+        return try {
+            Instant.parse(raw)
+        } catch (_: Exception) {
+            try {
+                OffsetDateTime.parse(raw).toInstant()
+            } catch (_: Exception) {
+                try {
+                    // API timestamps without an offset are treated as UTC, never device-local time.
+                    LocalDateTime.parse(raw.replace(' ', 'T')).toInstant(java.time.ZoneOffset.UTC)
+                } catch (_: Exception) { null }
+            }
+        }
+    }
+
+    private fun formatCancunDate(value: String): String {
+        val instant = parseScheduledInstant(value) ?: return "No disponible"
+        val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale("es", "MX"))
+        return formatter.withZone(ZoneId.of("America/Cancun")).format(instant)
+    }
+
+    private fun formatCancunTime(value: String): String {
+        val instant = parseScheduledInstant(value) ?: return "No disponible"
+        val formatter = DateTimeFormatter.ofPattern("hh:mm a", Locale("es", "MX"))
+        return formatter.withZone(ZoneId.of("America/Cancun")).format(instant)
+            .replace("AM", "a. m.").replace("PM", "p. m.")
     }
 
     private fun updateStatus(id: Long, status: String) {
