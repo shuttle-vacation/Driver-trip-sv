@@ -24,6 +24,24 @@ const NEXT={
  incident:["driver_on_way","driver_arrived","passenger_onboard","in_transit","completed"]
 };
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CANCUN_TZ="America/Cancun";
+function parseServiceDate(value){
+ if(!value)return null;
+ const date=new Date(value);
+ return Number.isNaN(date.getTime())?null:date;
+}
+function formatCancunDate(value){
+ const date=parseServiceDate(value);
+ return date?new Intl.DateTimeFormat("es-MX",{timeZone:CANCUN_TZ,day:"2-digit",month:"2-digit",year:"numeric"}).format(date):"No disponible";
+}
+function formatCancunTime(value){
+ const date=parseServiceDate(value);
+ return date?new Intl.DateTimeFormat("es-MX",{timeZone:CANCUN_TZ,hour:"2-digit",minute:"2-digit",hour12:true}).format(date):"No disponible";
+}
+function formatCancunClock(value){
+ const date=parseServiceDate(value);
+ return date?new Intl.DateTimeFormat("es-MX",{timeZone:CANCUN_TZ,hour:"2-digit",minute:"2-digit",hour12:true}).format(date):"";
+}
 async function api(path,opts={}){
  if(!API)throw Error("No está configurada la URL de la API.");
  const res=await fetch(API+path,{...opts,headers:{"Content-Type":"application/json",...(state.token?{Authorization:"Bearer "+state.token}:{}),...(opts.headers||{})}});
@@ -66,7 +84,7 @@ function render(){
  $("#jobs").innerHTML=state.jobs.length?state.jobs.map(t=>
   '<article class="job"><p class="eyebrow">'+esc(t.folio)+' · VUELO '+esc(t.flight_number)+'</p>'+
   '<h3>'+esc(t.destination)+'</h3><p><b>'+esc(t.passenger_name)+'</b> · '+Number(t.passengers)+' pasajero(s)<br>'+
-  'Recogida: '+esc(t.pickup)+'<br>Hora: '+esc(t.scheduled_at)+'</p>'+
+  'Recogida: '+esc(t.pickup)+'<br>Fecha: '+esc(formatCancunDate(t.scheduled_at))+'<br>Hora: '+esc(formatCancunTime(t.scheduled_at))+'</p>'+
   '<span class="pill">'+esc(STATUS[t.status]||t.status)+'</span>'+
   '<div class="field"><label>ACTUALIZAR ESTADO<select id="status-'+t.id+'">'+
   Object.entries(STATUS).filter(([k])=>k===t.status||(NEXT[t.status]||[]).includes(k)).map(([k,v])=>
@@ -86,7 +104,7 @@ async function sendPosition(position,force=false){
   })});
   state.lastSentAt=Date.now();
   const accuracy=Number.isFinite(position.coords.accuracy)?" · precisión ±"+Math.round(position.coords.accuracy)+" m":"";
-  msg("#gps-message","Ubicación compartida con "+result.updated_services+" servicio(s) · "+new Date(state.lastSentAt).toLocaleTimeString("es-MX")+accuracy);
+  msg("#gps-message","Ubicación compartida con "+result.updated_services+" servicio(s) · "+formatCancunClock(state.lastSentAt)+accuracy);
  }catch(err){
   if(err.message.includes("siete horas")||err.message.includes("ventana de seguimiento")){
    msg("#gps-message","GPS activado. Se compartirá automáticamente al entrar en la ventana de siete horas del servicio.");
@@ -132,7 +150,7 @@ function live(){
  if(state.pollTimer)clearInterval(state.pollTimer);
  const ping=async()=>{
   if(!state.token)return;
-  try{await load();$("#connection").textContent="Conectado · actualizado "+new Date().toLocaleTimeString("es-MX");}
+  try{await load();$("#connection").textContent="Conectado · actualizado "+formatCancunClock(Date.now());}
   catch(err){$("#connection").textContent=err.message.includes("venció")?"Sesión vencida":"Sin conexión · reintentando";}
  };
  state.pollTimer=setInterval(ping,15000);
