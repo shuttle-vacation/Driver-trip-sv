@@ -62,6 +62,3 @@ input,select,textarea{max-width:100%;min-height:46px}
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
-/* Identidad oficial: logotipo e isologo originales */
-.brand-lockup{display:flex;align-items:center;gap:10px;min-width:0}.brand-lockup>img:first-child{width:clamp(132px,42vw,190px);max-height:38px}.brand-lockup>.brand-isologo{display:block;width:34px;height:34px;max-width:none;max-height:none;object-fit:contain;object-position:center;flex:0 0 34px}
-@media(max-width:600px){.brand-lockup{gap:7px}.brand-lockup>img:first-child{width:clamp(118px,39vw,170px)}.brand-lockup>.brand-isologo{width:30px;height:30px;flex-basis:30px}}
