@@ -58,3 +58,24 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Prepare release signing key
+        if: ${{ secrets.SV_KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SV_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/shuttle-release.jks"
+      - name: Build signed release APK
+        if: ${{ secrets.SV_KEYSTORE_BASE64 != '' && secrets.SV_KEYSTORE_PASSWORD != '' && secrets.SV_KEY_ALIAS != '' && secrets.SV_KEY_PASSWORD != '' }}
+        env:
+          SV_KEYSTORE_PATH: ${{ runner.temp }}/shuttle-release.jks
+          SV_KEYSTORE_PASSWORD: ${{ secrets.SV_KEYSTORE_PASSWORD }}
+          SV_KEY_ALIAS: ${{ secrets.SV_KEY_ALIAS }}
+          SV_KEY_PASSWORD: ${{ secrets.SV_KEY_PASSWORD }}
+        run: gradle --no-daemon -p android assembleRelease
+      - uses: actions/upload-artifact@v4
+        if: ${{ secrets.SV_KEYSTORE_BASE64 != '' && secrets.SV_KEYSTORE_PASSWORD != '' && secrets.SV_KEY_ALIAS != '' && secrets.SV_KEY_PASSWORD != '' }}
+        with:
+          name: driver-trip-huawei-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
