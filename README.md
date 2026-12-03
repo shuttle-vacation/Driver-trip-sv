@@ -33,3 +33,19 @@ This is a static browser application (HTML, CSS and JavaScript); it does not req
 6. Do not place admin API tokens or driver credentials in repository files. Admin token is entered at login; driver accounts are created from Admin Trip.
 
 The application polls the central API every 15 seconds; no Node.js process or WebSocket service is required.
+
+## Native Android Driver Trip
+
+A native Android client is included under `android/`. It authenticates each driver against the same production API, loads only that driver's assigned active trips, supports the existing permitted status transitions, and can run an Android location foreground service with a persistent notification.
+
+### Build
+GitHub Actions builds a debug APK on changes to `android/` and publishes it as the `driver-trip-debug-apk` workflow artifact. The app uses the original Shuttle Vacation isologo for its launcher icon and connects to `https://api.shuttlevacation.com`.
+
+### GPS behavior and limitations
+- The driver must sign in, explicitly start GPS, and grant Android location permission.
+- The foreground service requests GPS/network provider updates and sends coordinates to `POST /api/driver/location` approximately once per minute when Android supplies a fresh fix.
+- The API only stores coordinates for assigned non-terminal trips within the existing seven-hour tracking window.
+- Android displays an ongoing notification while location sharing is active.
+- This is not an unconditional guarantee: users can force-stop the app, revoke permissions, disable location, lose connectivity, or have manufacturer battery controls terminate services. Drivers should exempt Driver Trip from battery optimization where available and verify the persistent notification before departure.
+- Background location is not silently enabled or requested. Start the location service while the app is visible and permissions are granted.
+- A debug APK is for testing, not Play Store distribution. A signed release requires a protected signing key and release configuration.
