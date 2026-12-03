@@ -11,6 +11,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -28,6 +30,8 @@ class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
     private lateinit var root: LinearLayout
     private var token = ""
+    private val refreshHandler = Handler(Looper.getMainLooper())
+    private val refreshTask = object : Runnable { override fun run() { if (token.isNotBlank()) loadTrips(); refreshHandler.postDelayed(this, 15000L) } }
     private val yellow = Color.rgb(255, 205, 25)
     private val ink = Color.rgb(37, 37, 37)
     private val cream = Color.rgb(248, 245, 239)
@@ -240,8 +244,9 @@ class MainActivity : Activity() {
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun hideKeyboard() { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(root.windowToken, 0) }
     private fun runAsync(block: () -> Unit) { executor.execute(block) }
-    override fun onResume() { super.onResume(); if (token.isNotBlank()) loadTrips() }
-    override fun onDestroy() { executor.shutdown(); super.onDestroy() }
+    override fun onResume() { super.onResume(); if (token.isNotBlank()) { loadTrips(); refreshHandler.removeCallbacks(refreshTask); refreshHandler.postDelayed(refreshTask, 15000L) } }
+    override fun onPause() { refreshHandler.removeCallbacks(refreshTask); super.onPause() }
+    override fun onDestroy() { refreshHandler.removeCallbacks(refreshTask); executor.shutdown(); super.onDestroy() }
 
     companion object { private const val REQUEST_GPS = 41 }
 }
