@@ -31,6 +31,7 @@ jobs:
             size="${spec##*:}"
             mkdir -p "android/app/src/main/res/mipmap-$density"
             rsvg-convert -w "$size" -h "$size" assets/shuttle-vacation-isologo.svg > "android/app/src/main/res/mipmap-$density/ic_launcher.png"
+            rsvg-convert -w "$size" -h "$size" assets/shuttle-vacation-isologo.svg > "android/app/src/main/res/mipmap-$density/ic_launcher_foreground.png"
           done
           cat > android/app/src/main/res/values/strings.xml <<'EOF'
           <resources><string name="app_name">Driver Trip</string></resources>
@@ -38,7 +39,7 @@ jobs:
           cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
               <background android:drawable="@android:color/white"/>
-              <foreground android:drawable="@mipmap/ic_launcher"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
           </adaptive-icon>
           EOF
       - name: Validate Android project
