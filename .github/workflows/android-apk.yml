@@ -75,7 +75,7 @@ jobs:
           SV_KEY_PASSWORD: ${{ secrets.SV_KEY_PASSWORD }}
         run: gradle --no-daemon -p android assembleRelease
       - uses: actions/upload-artifact@v4
-        if: ${{ secrets.SV_KEYSTORE_BASE64 != '' && secrets.SV_KEYSTORE_PASSWORD != '' && secrets.SV_KEY_ALIAS != '' && secrets.SV_KEY_PASSWORD != '' }}
+        if: ${{ env.SV_SIGNING_CONFIGURED == 'true' }}
         with:
           name: driver-trip-huawei-release-apk
           path: android/app/build/outputs/apk/release/app-release.apk
