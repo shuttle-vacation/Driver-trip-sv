@@ -67,7 +67,7 @@ class LocationForegroundService : Service(), LocationListener {
         if (System.currentTimeMillis() - lastSentAt < 55_000L || !sending.compareAndSet(false, true)) return
         executor.execute {
             try {
-                val payload = JSONObject().put("latitude", location.latitude).put("longitude", location.longitude)
+                val payload = JSONObject().put("latitude", location.latitude).put("longitude", location.longitude).put("accuracy", location.accuracy)
                 val result = DriverApi.request("/api/driver/location", "POST", token, payload)
                 if (result.code == 401) {
                     prefs.edit().remove(TOKEN).apply()
