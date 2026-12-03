@@ -52,11 +52,11 @@ class LocationForegroundService : Service(), LocationListener {
         if (!fine && !coarse) { updateNotification("Permiso de ubicación desactivado. Abre Driver Trip para concederlo."); stopSelf(); return }
         try {
             if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
-                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 60_000L, 20f, this, Looper.getMainLooper())
+                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 60_000L, 0f, this, Looper.getMainLooper())
         } catch (_: Exception) { }
         try {
             if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
-                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 60_000L, 50f, this, Looper.getMainLooper())
+                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 60_000L, 0f, this, Looper.getMainLooper())
         } catch (_: Exception) { }
         val last = try { locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (_: Exception) { null }
         if (last != null) onLocationChanged(last)
