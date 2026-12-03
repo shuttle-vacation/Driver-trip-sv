@@ -1,0 +1,247 @@
+package com.shuttlevacation.drivertrip
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.view.inputmethod.InputMethodManager
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.Executors
+
+class MainActivity : Activity() {
+    private val prefs by lazy { getSharedPreferences(LocationForegroundService.PREFS, Context.MODE_PRIVATE) }
+    private val executor = Executors.newSingleThreadExecutor()
+    private lateinit var root: LinearLayout
+    private var token = ""
+    private val yellow = Color.rgb(255, 205, 25)
+    private val ink = Color.rgb(37, 37, 37)
+    private val cream = Color.rgb(248, 245, 239)
+    private val muted = Color.rgb(110, 103, 95)
+    private val states = linkedMapOf(
+        "confirmed" to "Reservación confirmada", "assigned" to "Unidad asignada",
+        "driver_on_way" to "Conductor en camino", "driver_arrived" to "Conductor llegó",
+        "passenger_onboard" to "Pasajero abordó", "in_transit" to "En trayecto",
+        "completed" to "Servicio completado", "incident" to "Incidencia reportada",
+        "cancelled" to "Servicio cancelado"
+    )
+    private val transitions = mapOf(
+        "confirmed" to listOf("assigned", "cancelled"),
+        "assigned" to listOf("driver_on_way", "cancelled", "confirmed"),
+        "driver_on_way" to listOf("driver_arrived", "incident"),
+        "driver_arrived" to listOf("passenger_onboard", "incident"),
+        "passenger_onboard" to listOf("in_transit", "incident"),
+        "in_transit" to listOf("completed", "incident"),
+        "incident" to listOf("driver_on_way", "driver_arrived", "passenger_onboard", "in_transit", "completed")
+    )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = cream
+        window.navigationBarColor = cream
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        token = prefs.getString(LocationForegroundService.TOKEN, "").orEmpty()
+        if (token.isBlank()) showLogin() else loadTrips()
+    }
+
+    private fun baseLayout(): LinearLayout {
+        val scroll = ScrollView(this).apply { setBackgroundColor(cream); isFillViewport = true }
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(24), dp(22), dp(32)) }
+        scroll.addView(root)
+        setContentView(scroll)
+        return root
+    }
+
+    private fun showLogin(error: String? = null) {
+        baseLayout()
+        root.addView(label("SHUTTLE VACATION", 12, muted, true))
+        root.addView(label("DRIVER TRIP", 30, ink, true).apply { setPadding(0, dp(8), 0, dp(4)) })
+        root.addView(label("Tu ruta. Tu operación.", 17, muted, false))
+        val username = field("Usuario", false)
+        val password = field("Contraseña", true)
+        root.addView(username); root.addView(password)
+        if (error != null) root.addView(label(error, 13, Color.RED, false))
+        root.addView(button("Iniciar sesión") {
+            val u = username.text.toString().trim()
+            val p = password.text.toString()
+            if (u.isBlank() || p.isBlank()) { showLogin("Escribe tu usuario y contraseña."); return@button }
+            runAsync {
+                try {
+                    val data = DriverApi.requireOk(DriverApi.request("/api/driver/login", "POST",
+                        payload = JSONObject().put("username", u).put("password", p)))
+                    token = data.getString("access_token")
+                    prefs.edit().putString(LocationForegroundService.TOKEN, token).apply()
+                    runOnUiThread { hideKeyboard(); loadTrips() }
+                } catch (e: Exception) {
+                    runOnUiThread { showLogin(e.message ?: "No se pudo iniciar sesión.") }
+                }
+            }
+        })
+        root.addView(label("Usa las credenciales individuales creadas por Operaciones.", 12, muted, false).apply { setPadding(0, dp(20), 0, 0) })
+    }
+
+    private fun loadTrips() {
+        runAsync {
+            try {
+                val result = DriverApi.request("/api/driver/trips", token = token)
+                if (result.code == 401) throw SecurityException("Tu sesión venció. Inicia sesión nuevamente.")
+                if (result.code !in 200..299) throw IllegalStateException(result.json().optString("detail", "No se pudieron cargar los servicios."))
+                val trips = result.array()
+                runOnUiThread { showDashboard(trips) }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (e is SecurityException) logout() else showConnectionError(e.message ?: "No se pudo cargar la lista.")
+                }
+            }
+        }
+    }
+
+    private fun showDashboard(trips: JSONArray) {
+        baseLayout()
+        root.addView(label("SHUTTLE VACATION · DRIVER TRIP", 11, muted, true))
+        root.addView(label("Mis traslados", 28, ink, true).apply { setPadding(0, dp(8), 0, dp(4)) })
+        root.addView(label("El seguimiento continúa con una notificación visible mientras el servicio GPS esté activo.", 13, muted, false))
+        root.addView(button(if (isGpsRunning()) "Detener seguimiento GPS" else "Iniciar seguimiento GPS") {
+            if (isGpsRunning()) stopGps() else requestGpsPermissions()
+        })
+        root.addView(button("Actualizar servicios", false) { loadTrips() })
+        root.addView(button("Cerrar sesión", false) { logout() })
+        if (trips.length() == 0) {
+            root.addView(card().apply { addView(label("No tienes servicios activos asignados.", 16, ink, true)) })
+        }
+        for (i in 0 until trips.length()) root.addView(tripCard(trips.getJSONObject(i)))
+    }
+
+    private fun tripCard(t: JSONObject): View {
+        val card = card()
+        val folio = t.optString("folio")
+        card.addView(label(folio + " · VUELO " + t.optString("flight_number"), 11, muted, true))
+        card.addView(label(t.optString("destination"), 20, ink, true).apply { setPadding(0, dp(7), 0, dp(3)) })
+        card.addView(label(t.optString("passenger_name"), 15, ink, true))
+        card.addView(label("Recogida: " + t.optString("pickup") + "\nHora: " + t.optString("scheduled_at") +
+            "\nPasajeros: " + t.optInt("passengers") + "\nUnidad: " + t.optString("vehicle") +
+            " · " + t.optString("plate"), 13, muted, false).apply { setPadding(0, dp(7), 0, dp(8)) })
+        card.addView(label(states[t.optString("status")] ?: t.optString("status"), 13, ink, true))
+        val allowed = transitions[t.optString("status")].orEmpty()
+        if (allowed.isNotEmpty()) card.addView(button("Actualizar estado") {
+            val choices = allowed.mapNotNull { s -> states[s]?.let { s to it } }
+            AlertDialog.Builder(this).setTitle("Actualizar " + folio)
+                .setItems(choices.map { it.second }.toTypedArray()) { _, which ->
+                    updateStatus(t.optLong("id"), choices[which].first)
+                }.setNegativeButton("Cancelar", null).show()
+        })
+        return card
+    }
+
+    private fun updateStatus(id: Long, status: String) {
+        runAsync {
+            try {
+                DriverApi.requireOk(DriverApi.request("/api/trips/" + id + "/status", "PATCH", token,
+                    JSONObject().put("status", status)))
+                loadTrips()
+            } catch (e: Exception) { runOnUiThread { showConnectionError(e.message ?: "No se pudo actualizar el estado.") } }
+        }
+    }
+
+    private fun requestGpsPermissions() {
+        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+        val missing = permissions.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), REQUEST_GPS) else startGps()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_GPS) {
+            val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (granted) startGps() else showConnectionError("Necesitas permitir la ubicación para compartir el GPS.")
+        }
+    }
+
+    private fun startGps() {
+        if (token.isBlank()) return
+        ContextCompat.startForegroundService(this, Intent(this, LocationForegroundService::class.java))
+        showConnectionError("Seguimiento GPS iniciado. Android mostrará una notificación permanente. El fabricante puede aplicar restricciones de batería.")
+        loadTrips()
+    }
+
+    private fun stopGps() {
+        stopService(Intent(this, LocationForegroundService::class.java))
+        loadTrips()
+    }
+
+    private fun isGpsRunning(): Boolean =
+        getSharedPreferences(LocationForegroundService.SERVICE_PREFS, MODE_PRIVATE)
+            .getBoolean(LocationForegroundService.RUNNING, false)
+
+    private fun logout() {
+        stopService(Intent(this, LocationForegroundService::class.java))
+        val old = token
+        token = ""
+        prefs.edit().remove(LocationForegroundService.TOKEN).apply()
+        runAsync {
+            runCatching { DriverApi.request("/api/driver/logout", "POST", old) }
+            runOnUiThread { showLogin() }
+        }
+    }
+
+    private fun showConnectionError(message: String) {
+        AlertDialog.Builder(this).setTitle("Driver Trip").setMessage(message).setPositiveButton("Entendido", null).show()
+    }
+
+    private fun field(hint: String, secret: Boolean): EditText = EditText(this).apply {
+        this.hint = hint; textSize = 16f; setSingleLine(true)
+        inputType = if (secret) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            else android.text.InputType.TYPE_CLASS_TEXT
+        setPadding(dp(14), dp(12), dp(14), dp(12)); background = rounded(Color.WHITE, 12)
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) }
+    }
+
+    private fun button(text: String, primary: Boolean = true, action: () -> Unit): Button = Button(this).apply {
+        this.text = text; isAllCaps = false; textSize = 14f
+        setTextColor(if (primary) ink else Color.WHITE); setTypeface(null, Typeface.BOLD)
+        background = rounded(if (primary) yellow else ink, 12); setPadding(dp(12), dp(8), dp(12), dp(8))
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(8); bottomMargin = dp(6)
+        }
+        setOnClickListener { action() }
+    }
+
+    private fun label(text: String, size: Int, color: Int, bold: Boolean): TextView = TextView(this).apply {
+        this.text = text; textSize = size.toFloat(); setTextColor(color)
+        if (bold) setTypeface(null, Typeface.BOLD)
+        setPadding(0, dp(3), 0, dp(3))
+    }
+
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(dp(17), dp(16), dp(17), dp(16))
+        background = rounded(Color.WHITE, 16)
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(10); bottomMargin = dp(8)
+        }
+    }
+
+    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+    private fun hideKeyboard() { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(root.windowToken, 0) }
+    private fun runAsync(block: () -> Unit) { executor.execute(block) }
+    override fun onResume() { super.onResume(); if (token.isNotBlank()) loadTrips() }
+    override fun onDestroy() { executor.shutdown(); super.onDestroy() }
+
+    companion object { private const val REQUEST_GPS = 41 }
+}
