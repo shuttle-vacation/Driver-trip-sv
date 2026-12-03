@@ -9,5 +9,12 @@
   "display": "standalone",
   "background_color": "#f8f5ef",
   "theme_color": "#252525",
-  "icons": [{"src":"./assets/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+  "icons": [
+    {
+      "src": "./assets/shuttle-vacation-isologo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
