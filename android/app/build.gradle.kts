@@ -13,6 +13,23 @@ android {
         versionName = "1.0.0"
         buildConfigField("String", "API_BASE_URL", "\"https://api.shuttlevacation.com\"")
     }
+    signingConfigs {
+        create("release") {
+            val storePath = System.getenv("SV_KEYSTORE_PATH")
+            if (!storePath.isNullOrBlank()) {
+                storeFile = file(storePath)
+                storePassword = System.getenv("SV_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SV_KEY_ALIAS")
+                keyPassword = System.getenv("SV_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
+    }
     buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
