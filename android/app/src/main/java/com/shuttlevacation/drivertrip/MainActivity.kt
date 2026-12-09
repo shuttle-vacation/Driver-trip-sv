@@ -42,6 +42,8 @@ class MainActivity : Activity() {
     private val ink = Color.rgb(37, 37, 37)
     private val cream = Color.rgb(248, 245, 239)
     private val muted = Color.rgb(110, 103, 95)
+    private val aqua = Color.rgb(0, 201, 167)
+    private val border = Color.rgb(232, 225, 215)
     private val states = linkedMapOf(
         "confirmed" to "Reservación confirmada", "assigned" to "Unidad asignada",
         "driver_on_way" to "Conductor en camino", "driver_arrived" to "Conductor llegó",
@@ -70,7 +72,7 @@ class MainActivity : Activity() {
 
     private fun baseLayout(): LinearLayout {
         val scroll = ScrollView(this).apply { setBackgroundColor(cream); isFillViewport = true }
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(24), dp(22), dp(32)) }
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(30)); clipToPadding = false }
         scroll.addView(root)
         setContentView(scroll)
         return root
@@ -78,9 +80,9 @@ class MainActivity : Activity() {
 
     private fun showLogin(error: String? = null) {
         baseLayout()
-        root.addView(label("SHUTTLE VACATION", 12, muted, true))
+        root.addView(label("SHUTTLE VACATION", 11, aqua, true))
         root.addView(label("DRIVER TRIP", 30, ink, true).apply { setPadding(0, dp(8), 0, dp(4)) })
-        root.addView(label("Tu ruta. Tu operación.", 17, muted, false))
+        root.addView(label("Tu ruta. Tu operación.", 16, muted, false).apply { setPadding(0, dp(2), 0, dp(16)) })
         val username = field("Usuario", false)
         val password = field("Contraseña", true)
         root.addView(username); root.addView(password)
@@ -122,14 +124,15 @@ class MainActivity : Activity() {
 
     private fun showDashboard(trips: JSONArray) {
         baseLayout()
-        root.addView(label("SHUTTLE VACATION · DRIVER TRIP", 11, muted, true))
-        root.addView(label("Mis traslados", 28, ink, true).apply { setPadding(0, dp(8), 0, dp(4)) })
-        root.addView(label("El seguimiento continúa con una notificación visible mientras el servicio GPS esté activo.", 13, muted, false))
+        root.addView(label("SHUTTLE VACATION  /  DRIVER TRIP", 10, aqua, true).apply { setPadding(0, 0, 0, dp(5)) })
+        root.addView(label("Mis traslados", 29, ink, true).apply { setPadding(0, dp(5), 0, dp(5)) })
+        root.addView(label("Consulta tus asignaciones y mantén tu operación al día.", 13, muted, false).apply { setPadding(0, 0, 0, dp(12)) })
         root.addView(button(if (isGpsRunning()) "Detener seguimiento GPS" else "Iniciar seguimiento GPS") {
             if (isGpsRunning()) stopGps() else requestGpsPermissions()
         })
         root.addView(button("Actualizar servicios", false) { loadTrips() })
         root.addView(button("Cerrar sesión", false) { logout() })
+        root.addView(label("SERVICIOS ASIGNADOS", 10, aqua, true).apply { setPadding(0, dp(18), 0, dp(3)) })
         if (trips.length() == 0) {
             root.addView(card().apply { addView(label("No tienes servicios activos asignados.", 16, ink, true)) })
         }
@@ -258,7 +261,7 @@ class MainActivity : Activity() {
     private fun button(text: String, primary: Boolean = true, action: () -> Unit): Button = Button(this).apply {
         this.text = text; isAllCaps = false; textSize = 14f
         setTextColor(if (primary) ink else Color.WHITE); setTypeface(null, Typeface.BOLD)
-        background = rounded(if (primary) yellow else ink, 12); setPadding(dp(12), dp(8), dp(12), dp(8))
+        background = rounded(if (primary) yellow else ink, 12); elevation = dp(2).toFloat(); minHeight = dp(48); letterSpacing = 0.01f; setPadding(dp(14), dp(8), dp(14), dp(8))
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(8); bottomMargin = dp(6)
         }
@@ -266,14 +269,14 @@ class MainActivity : Activity() {
     }
 
     private fun label(text: String, size: Int, color: Int, bold: Boolean): TextView = TextView(this).apply {
-        this.text = text; textSize = size.toFloat(); setTextColor(color)
+        this.text = text; textSize = size.toFloat(); setTextColor(color); setLineSpacing(dp(2).toFloat(), 1.0f)
         if (bold) setTypeface(null, Typeface.BOLD)
         setPadding(0, dp(3), 0, dp(3))
     }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; setPadding(dp(17), dp(16), dp(17), dp(16))
-        background = rounded(Color.WHITE, 16)
+        background = rounded(Color.WHITE, 16).apply { setStroke(dp(1), border) }; elevation = dp(3).toFloat()
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(10); bottomMargin = dp(8)
         }
