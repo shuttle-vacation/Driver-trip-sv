@@ -8,10 +8,6 @@ on:
       - 'android/**'
       - '.github/workflows/android-apk.yml'
       - 'assets/shuttle-vacation-isologo.svg'
-    paths:
-      - 'android/**'
-      - '.github/workflows/android-apk.yml'
-      - 'assets/shuttle-vacation-isologo.svg'
   workflow_dispatch:
 permissions:
   contents: read
