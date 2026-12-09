@@ -6,6 +6,14 @@ on:
       - 'android/**'
       - '.github/workflows/android-apk.yml'
       - 'assets/shuttle-vacation-isologo.svg'
+      - 'assets/shuttle-vacation-logo-transparent.svg'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'assets/shuttle-vacation-isologo.svg'
+      - 'assets/shuttle-vacation-logo-transparent.svg'
+      - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,7 +35,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y librsvg2-bin imagemagick
       - name: Generate Huawei-compatible launcher icons from the original isologo
         run: |
-          mkdir -p android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/values
+          mkdir -p android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/values android/app/src/main/res/drawable-nodpi
+          rsvg-convert -w 900 -h 172 assets/shuttle-vacation-logo-transparent.svg > android/app/src/main/res/drawable-nodpi/shuttle_vacation_logo.png
           for spec in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
             density="${spec%%:*}"
             size="${spec##*:}"
