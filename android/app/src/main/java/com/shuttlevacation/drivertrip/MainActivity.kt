@@ -69,8 +69,23 @@ class MainActivity : Activity() {
     }
 
     private fun baseLayout(): LinearLayout {
-        val scroll = ScrollView(this).apply { setBackgroundColor(cream); isFillViewport = true }
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(24), dp(22), dp(32)) }
+        val scroll = ScrollView(this).apply { setBackgroundColor(cream); isFillViewport = true; clipToPadding = false }
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(18), dp(22), dp(34))
+        }
+        val brandBar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(18))
+            addView(label("SHUTTLE VACATION", 13, Color.rgb(0, 169, 142), true))
+            addView(label("DRIVER TRIP  ·  PORTAL DEL CONDUCTOR", 10, muted, true))
+        }
+        root.addView(brandBar)
+        val divider = View(this).apply {
+            setBackgroundColor(Color.rgb(0, 201, 167))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(2)).apply { bottomMargin = dp(18) }
+        }
+        root.addView(divider)
         scroll.addView(root)
         setContentView(scroll)
         return root
@@ -78,9 +93,8 @@ class MainActivity : Activity() {
 
     private fun showLogin(error: String? = null) {
         baseLayout()
-        root.addView(label("SHUTTLE VACATION", 12, muted, true))
-        root.addView(label("DRIVER TRIP", 30, ink, true).apply { setPadding(0, dp(8), 0, dp(4)) })
-        root.addView(label("Tu ruta. Tu operación.", 17, muted, false))
+        root.addView(label("Tu ruta, bajo control.", 28, ink, true).apply { setPadding(0, dp(10), 0, dp(4)) })
+        root.addView(label("Accede a tus servicios y mantén tu operación al día.", 14, muted, false).apply { setPadding(0, 0, 0, dp(22)) })
         val username = field("Usuario", false)
         val password = field("Contraseña", true)
         root.addView(username); root.addView(password)
@@ -122,14 +136,17 @@ class MainActivity : Activity() {
 
     private fun showDashboard(trips: JSONArray) {
         baseLayout()
-        root.addView(label("SHUTTLE VACATION · DRIVER TRIP", 11, muted, true))
-        root.addView(label("Mis traslados", 28, ink, true).apply { setPadding(0, dp(8), 0, dp(4)) })
-        root.addView(label("El seguimiento continúa con una notificación visible mientras el servicio GPS esté activo.", 13, muted, false))
-        root.addView(button(if (isGpsRunning()) "Detener seguimiento GPS" else "Iniciar seguimiento GPS") {
+        root.addView(label("Mis traslados", 30, ink, true).apply { setPadding(0, dp(3), 0, dp(5)) })
+        root.addView(label("Consulta tus asignaciones y mantén tu operación al día.", 14, muted, false).apply { setPadding(0, 0, 0, dp(16)) })
+        val gpsButton = button(if (isGpsRunning()) "Detener seguimiento GPS" else "Iniciar seguimiento GPS") {
             if (isGpsRunning()) stopGps() else requestGpsPermissions()
-        })
+        }
+        root.addView(gpsButton)
         root.addView(button("Actualizar servicios", false) { loadTrips() })
         root.addView(button("Cerrar sesión", false) { logout() })
+        root.addView(label("SERVICIOS ASIGNADOS", 11, Color.rgb(0, 169, 142), true).apply {
+            setPadding(0, dp(24), 0, dp(4))
+        })
         if (trips.length() == 0) {
             root.addView(card().apply { addView(label("No tienes servicios activos asignados.", 16, ink, true)) })
         }
@@ -139,16 +156,20 @@ class MainActivity : Activity() {
     private fun tripCard(t: JSONObject): View {
         val card = card()
         val folio = t.optString("folio")
-        card.addView(label(folio + " · VUELO " + t.optString("flight_number"), 11, muted, true))
-        card.addView(label(t.optString("destination"), 20, ink, true).apply { setPadding(0, dp(7), 0, dp(3)) })
-        card.addView(label(t.optString("passenger_name"), 15, ink, true))
+        card.addView(label(folio + "  ·  VUELO " + t.optString("flight_number"), 11, Color.rgb(0, 169, 142), true))
+        card.addView(label(t.optString("destination"), 24, ink, true).apply { setPadding(0, dp(8), 0, dp(2)) })
+        card.addView(label(t.optString("passenger_name"), 16, ink, true).apply { setPadding(0, 0, 0, dp(6)) })
         val scheduledAt = t.optString("scheduled_at")
         card.addView(label("Recogida: " + t.optString("pickup"), 13, muted, false))
         card.addView(label("Fecha: " + formatCancunDate(scheduledAt), 13, muted, false))
         card.addView(label("Hora: " + formatCancunTime(scheduledAt), 13, muted, false))
         card.addView(label("Pasajeros: " + t.optInt("passengers") + "\nUnidad: " + t.optString("vehicle") +
             " · " + t.optString("plate"), 13, muted, false).apply { setPadding(0, dp(7), 0, dp(8)) })
-        card.addView(label(states[t.optString("status")] ?: t.optString("status"), 13, ink, true))
+        val statusText = states[t.optString("status")] ?: t.optString("status")
+        card.addView(label(statusText.uppercase(Locale("es", "MX")), 11, Color.rgb(0, 126, 107), true).apply {
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            background = rounded(Color.rgb(231, 248, 244), 18)
+        })
         val allowed = transitions[t.optString("status")].orEmpty()
         if (allowed.isNotEmpty()) card.addView(button("Actualizar estado") {
             val choices = allowed.mapNotNull { s -> states[s]?.let { s to it } }
@@ -257,8 +278,10 @@ class MainActivity : Activity() {
 
     private fun button(text: String, primary: Boolean = true, action: () -> Unit): Button = Button(this).apply {
         this.text = text; isAllCaps = false; textSize = 14f
-        setTextColor(if (primary) ink else Color.WHITE); setTypeface(null, Typeface.BOLD)
-        background = rounded(if (primary) yellow else ink, 12); setPadding(dp(12), dp(8), dp(12), dp(8))
+        setTextColor(if (primary) ink else ink); setTypeface(null, Typeface.BOLD)
+        background = rounded(if (primary) yellow else Color.WHITE, 14)
+        elevation = dp(2).toFloat()
+        setPadding(dp(14), dp(10), dp(14), dp(10))
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(8); bottomMargin = dp(6)
         }
@@ -272,8 +295,9 @@ class MainActivity : Activity() {
     }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(dp(17), dp(16), dp(17), dp(16))
-        background = rounded(Color.WHITE, 16)
+        orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(18))
+        background = rounded(Color.WHITE, 18)
+        elevation = dp(3).toFloat()
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(10); bottomMargin = dp(8)
         }
