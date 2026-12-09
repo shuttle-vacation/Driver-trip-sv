@@ -18,6 +18,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -77,8 +78,16 @@ class MainActivity : Activity() {
         val brandBar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(4), 0, dp(18))
-            addView(label("SHUTTLE VACATION", 13, Color.rgb(0, 169, 142), true))
-            addView(label("DRIVER TRIP  ·  PORTAL DEL CONDUCTOR", 10, muted, true))
+            val logo = ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.shuttle_vacation_logo)
+                contentDescription = "Shuttle Vacation"
+                scaleType = ImageView.ScaleType.FIT_START
+                adjustViewBounds = true
+            }
+            addView(logo, LinearLayout.LayoutParams(dp(244), dp(48)))
+            addView(label("DRIVER TRIP  ·  PORTAL DEL CONDUCTOR", 10, muted, true).apply {
+                setPadding(0, dp(5), 0, 0)
+            })
         }
         root.addView(brandBar)
         val divider = View(this).apply {
