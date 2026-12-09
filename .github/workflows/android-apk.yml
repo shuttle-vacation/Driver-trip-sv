@@ -6,6 +6,12 @@ on:
       - 'android/**'
       - '.github/workflows/android-apk.yml'
       - 'assets/shuttle-vacation-isologo.svg'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'assets/shuttle-vacation-isologo.svg'
+      - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 permissions:
   contents: read
